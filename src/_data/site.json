@@ -1,0 +1,10 @@
+{
+  "name": "Mark Pitfield",
+  "url": "https://my-web-site.example.workers.dev",
+  "description": "Notes, projects, and writing by Mark Pitfield.",
+  "nav": [
+    { "label": "About", "url": "/about/" },
+    { "label": "Projects", "url": "/projects/" },
+    { "label": "Writing", "url": "/writing/" }
+  ]
+}
