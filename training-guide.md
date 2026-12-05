@@ -843,8 +843,30 @@ pre {
 }
 
 table {
+  inline-size: 100%;
+  margin-block-start: var(--space-4);
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
+}
+
+th,
+td {
+  padding-block: var(--space-2);
+  padding-inline: 0 var(--space-3);
+  border-block-end: 1px solid var(--color-rule);
+  text-align: start;
+  vertical-align: top;
+
+  @media (width < 30rem) {
+    &:not(:first-child) {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+th {
+  font-weight: 600;
+  border-block-end-color: var(--color-text);
 }
 
 hr {
@@ -866,6 +888,15 @@ hr {
   orphaned word on a paragraph's last line.
 - **Max measure of 70 characters** — longer lines are measurably harder to read.
 - **Native nesting** (`&:hover`) is now built into CSS. No Sass needed.
+- **Tables** are flush left, with hairlines between rows and a darker rule under the header.
+  There are no boxes. These rules were added in Part 12, when the first article included a
+  table. Before that, headers were centred and cells had no padding.
+  - **Narrow screens:** with padding, the table came out 9px wider than a 320px screen.
+    `overflow-wrap: anywhere` lets long words break, but applied everywhere it also lets
+    the browser squeeze columns on wide screens ("Stylin / g"). So it applies only below
+    30rem, and never to the first column, which holds short labels.
+  - **Lesson:** a fix can move the problem somewhere else. Check every width again
+    after the change.
 - **`* + :is(...)`** (the "lobotomised owl") adds space *between* elements, never before
   the first one, so containers don't need padding hacks.
 
@@ -1981,6 +2012,7 @@ What was actually done, in order. Commit IDs are on `main` and can be inspected 
 | 2026-12-05 | 9 | PR #10 → `9990c5f` | Security headers and font caching, verified locally and live. Analytics (9.2) not done yet. |
 | 2026-12-05 | 10 | — | Automated assist found no failures; one false alarm (reduced-motion timing). CSP blocks the text-spacing bookmarklet. VoiceOver and real-zoom checks remain. |
 | 2026-12-05 | 11 | — | Deferred: staying on `workers.dev`. |
+| 2026-12-05 | 12 | first-article PR | First real post, "Building this site", replaces the placeholder. Table styles added to `base.css`, with word breaks only on narrow screens. |
 
 ## Learning log
 
