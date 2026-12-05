@@ -4,20 +4,22 @@ body {
   min-block-size: 100dvb;
 }
 
+/* Gutters are margins, not padding, so the header and footer rules
+   stop exactly where the text does: one alignment line */
 .site-header,
 main,
 .site-footer {
-  inline-size: 100%;
-  max-inline-size: 80rem;
+  --gutter: var(--space-4);
+
+  inline-size: calc(min(100%, 80rem) - 2 * var(--gutter));
   margin-inline: auto;
-  padding-inline: var(--space-4);
 
   @media (width >= 48rem) {
-    padding-inline: var(--space-6);
+    --gutter: var(--space-6);
   }
 
   @media (width >= 80rem) {
-    padding-inline: var(--space-8);
+    --gutter: var(--space-8);
   }
 }
 
