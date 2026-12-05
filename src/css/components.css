@@ -43,6 +43,27 @@
     max-inline-size: none;
   }
 
+  /* Item titles sit below the page heading in the hierarchy, and stay in
+     text colour so the list doesn't become a wall of accent */
+  & h2 {
+    font-size: var(--step-2);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  & h2 a {
+    color: var(--color-text);
+    text-decoration-color: var(--color-link);
+
+    &:hover {
+      color: var(--color-link-hover);
+    }
+  }
+
+  & p {
+    margin-block-start: var(--space-2);
+  }
+
   @container (inline-size >= 40rem) {
     & > li {
       display: grid;

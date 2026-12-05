@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://my-web-site.example.workers.dev/sitemap.xml
