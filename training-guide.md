@@ -40,6 +40,9 @@ difference in your log — noticing drift is part of the skill.
 11. [Adding a custom domain](#part-11--adding-a-custom-domain)
 12. [The everyday workflow](#part-12--the-everyday-workflow)
 
+After Part 12: the [build record](#build-record) of what was actually done, the
+[learning log](#learning-log), a glossary, and further reading.
+
 ---
 
 ## Part 0 — Concepts first
@@ -178,15 +181,25 @@ node --version | sed 's/^v//' | cut -d. -f1 > .nvmrc
 npm init -y
 ```
 
-Open `package.json` and add `"type": "module"` at the top level.
+Then set the module type, mark the package private, and remove the placeholder fields
+`npm init` adds:
+
+```bash
+npm pkg set type=module private=true --json
+```
+
+```bash
+npm pkg delete main license keywords description scripts.test
+```
 
 **Why**
 
 `.nvmrc` records the Node major version this project uses. fnm reads it when you `cd` in,
 and GitHub Actions will read it later, so your laptop and CI run the same version.
 `"type": "module"` tells Node to use modern `import`/`export` syntax everywhere.
+`"private": true` stops npm from ever publishing the site as a package by accident.
 
-**Check** — `cat .nvmrc` prints a single number such as `24`.
+**Check** — `cat .nvmrc` prints a single number. In this build it was `26`.
 
 ### 2.2 Install Eleventy and write its config
 
@@ -331,7 +344,13 @@ never commit secrets (API keys, passwords) — and this project doesn't need any
 - Turn on: **Restrict deletions**, **Block force pushes**, **Require a pull request before
   merging** (required approvals: 0, since it's just you)
 
+Then **Settings → General → Pull Requests**: allow **squash merging** only, and turn on
+**Automatically delete head branches**.
+
 You'll come back in Part 7 to add required status checks.
+
+**In this build** the ruleset was created through the GitHub API (`gh api … /rulesets`)
+instead of the web page. The result is identical and visible under **Settings → Rules**.
 
 **Why**
 
@@ -343,6 +362,18 @@ ceremony for a one-person project, but it gives you:
 - a readable record of *why* each change happened
 
 Use 0 required approvals, because GitHub won't let you approve your own PR.
+
+Squash-only merging gives `main` one commit per PR, so its history reads as a list of
+finished changes rather than every work-in-progress commit.
+
+**Check** — try a direct push. It should be refused:
+
+```bash
+git commit --allow-empty -m "test: direct push" && git push
+```
+
+GitHub replies "Changes must be made through a pull request". Undo the test commit with
+`git reset --hard origin/main`.
 
 ### 3.4 The branch habit
 
@@ -366,7 +397,24 @@ git push -u origin HEAD
 gh pr create --fill
 ```
 
-Review it on GitHub, then merge with **Squash and merge**, and delete the branch.
+Review it on GitHub, then merge — either **Squash and merge** on the website, or:
+
+```bash
+gh pr merge --squash
+```
+
+Then bring `main` up to date and remove the local branch:
+
+```bash
+git switch main && git pull --prune && git branch -D part-4-layout
+```
+
+**Why `-D` and not `-d`?** A squash merge creates a *new* commit on `main`. Git can't see
+that your branch's commits are inside it, so `-d` refuses ("not fully merged"). `-D` deletes
+anyway — safe here, because the PR shows the work landed.
+
+**Note:** when you run `gh pr merge` from the branch itself, it sometimes does the switch,
+pull, and delete for you. If `git branch -D` says "branch not found", that's why.
 
 ---
 
@@ -433,7 +481,7 @@ once, every page updates. Update `url` once you know your real address (Part 8).
   <footer class="site-footer">
     <ul role="list">
       <li><a href="mailto:you@example.com">Email</a></li>
-      <li><a href="https://github.com/YOUR-USERNAME">GitHub</a></li>
+      <li><a href="https://github.com/mark-pitfield">GitHub</a></li>
       <li><a href="/accessibility/">Accessibility</a></li>
     </ul>
   </footer>
@@ -832,20 +880,22 @@ body {
   min-block-size: 100dvb;
 }
 
+/* Gutters are margins, not padding, so the header and footer rules
+   stop exactly where the text does: one alignment line */
 .site-header,
 main,
 .site-footer {
-  inline-size: 100%;
-  max-inline-size: 80rem;
+  --gutter: var(--space-4);
+
+  inline-size: calc(min(100%, 80rem) - 2 * var(--gutter));
   margin-inline: auto;
-  padding-inline: var(--space-4);
 
   @media (width >= 48rem) {
-    padding-inline: var(--space-6);
+    --gutter: var(--space-6);
   }
 
   @media (width >= 80rem) {
-    padding-inline: var(--space-8);
+    --gutter: var(--space-8);
   }
 }
 
@@ -910,6 +960,11 @@ main {
 **Why**
 
 - **`grid-template-rows: auto 1fr auto`** keeps the footer at the bottom of short pages.
+- **Gutters as margins.** The first version used `padding-inline` for the side gutters.
+  Borders are drawn *outside* padding, so the header and footer rules ran wider than the
+  text and broke the single alignment line. Narrowing each region with a margin fixes it.
+  The `--gutter` custom property changes at each breakpoint, and `calc(min(...))` keeps the
+  80rem maximum. **Lesson:** when a line must align with text, make the space a margin.
 - **`100dvb`** (dynamic viewport block size) accounts for mobile browser toolbars appearing
   and disappearing. `100vh` doesn't, which causes jumpy layouts on phones.
 - **Media query range syntax** (`width >= 48rem`) reads like maths and replaces the
@@ -973,6 +1028,27 @@ main {
     max-inline-size: none;
   }
 
+  /* Item titles sit below the page heading in the hierarchy, and stay in
+     text colour so the list doesn't become a wall of accent */
+  & h2 {
+    font-size: var(--step-2);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  & h2 a {
+    color: var(--color-text);
+    text-decoration-color: var(--color-link);
+
+    &:hover {
+      color: var(--color-link-hover);
+    }
+  }
+
+  & p {
+    margin-block-start: var(--space-2);
+  }
+
   @container (inline-size >= 40rem) {
     & > li {
       display: grid;
@@ -1003,6 +1079,10 @@ main {
 - **Container queries** (`@container`) let a component respond to the space *it* has, not
   the whole window. The same list can sit in a wide main column or a narrow sidebar and lay
   itself out correctly. This is the biggest change in CSS layout in a decade.
+- **List titles are smaller and in text colour.** They're `<h2>` for structure, but at full
+  `h2` size in link red they competed with the page heading and broke the brand's one-accent
+  rule. Red stays on the underline and the hover state. **Lesson:** the heading *level* is
+  about structure; its *size* is a separate design decision.
 - **`.visually-hidden`** hides text visually but keeps it for screen readers — useful for
   context like "(opens in new tab)". `display: none` would hide it from everyone.
 
@@ -1042,6 +1122,10 @@ permalink: /about/
 The accessibility statement should say: the standard targeted (WCAG 2.2 AA), how it was
 tested, any known gaps, and how to report a problem.
 
+**In this build** About is placeholder copy for you to write. Projects lists this site
+as its first entry using the `.item-list` component. The accessibility statement asks for
+problem reports through GitHub Issues, so no email address needs to be published.
+
 **Why**
 
 `permalink: /about/` produces `/about/index.html`, served as the clean URL `/about/`.
@@ -1080,22 +1164,38 @@ the folder):
 ```json
 {
   "tags": "posts",
+  "layout": "layouts/post.njk",
   "permalink": "/writing/{{ page.fileSlug }}/"
 }
 ```
 
-A post, `src/writing/hello.md`:
+A post layout, `src/_includes/layouts/post.njk`. It wraps each post and then hands the
+result to the base layout — *layout chaining*:
+
+```html
+---
+layout: layouts/base.njk
+---
+<article>
+  <header>
+    <h1>{{ title }}</h1>
+    <p class="caption"><time datetime="{{ page.date | isoDate }}">{{ page.date | readableDate }}</time></p>
+  </header>
+  {{ content | safe }}
+</article>
+```
+
+A post, `src/writing/placeholder.md`. It has no `<h1>` and no date line — the layout
+supplies both from the front matter:
 
 ```markdown
 ---
-title: Why I rebuilt my site with no JavaScript
-description: The trade-offs of a plain HTML site in 2026.
+title: Placeholder post
+description: A stand-in so the writing archive, feed, and nav have something to show.
 date: 2026-12-05
 ---
 
-# Why I rebuilt my site with no JavaScript
-
-…
+Replace this file with your first real post, or delete it when you publish one.
 ```
 
 The index, `src/writing.njk`:
@@ -1122,6 +1222,8 @@ permalink: /writing/
 
 **Why**
 
+- **A post layout** means every post gets the same `<article>`, heading, and date markup
+  from one template. Writing dates by hand in each file is how they drift out of sync.
 - **Tags create collections.** Every file in `writing/` gets tagged `posts`, so
   `collections.posts` lists them all automatically.
 - **`<ol reversed>`** — it's an ordered list (newest first), and the semantics say so.
@@ -1167,7 +1269,9 @@ eleventyExcludeFromCollections: true
 <?xml version="1.0" encoding="utf-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {%- for item in collections.all %}
+{%- if not item.url.endsWith(".xml") %}
   <url><loc>{{ site.url }}{{ item.url }}</loc></url>
+{%- endif %}
 {%- endfor %}
 </urlset>
 ```
@@ -1186,14 +1290,23 @@ A feed lets people follow your writing in a reader without social media. The sit
 search engines every page that exists. `layout: false` stops the HTML layout wrapping the
 XML.
 
+The `endsWith(".xml")` filter was added after the first build: the feed plugin's
+`feed.xml` is itself a template, so it appeared in `collections.all` and the sitemap
+listed it as a page. Sitemaps are for pages. **Lesson:** read the generated output, not
+just the template.
+
 **Check**
 
 ```bash
 npm run build && ls -R _site
 ```
 
-You should see `index.html`, `about/`, `writing/hello/`, `feed.xml`, `sitemap.xml`,
-`404.html`, `css/`, and `fonts/`.
+You should see `index.html`, `about/`, `projects/`, `accessibility/`,
+`writing/placeholder/`, `feed.xml`, `sitemap.xml`, `robots.txt`, `404.html`, `css/`, and
+`fonts/`.
+
+On a post page, the Writing nav link should have `aria-current="true"`; on `/writing/`
+itself, `aria-current="page"`.
 
 ---
 
@@ -1695,6 +1808,20 @@ git push -u origin HEAD && gh pr create --fill
 from Part 10.
 
 ---
+
+## Build record
+
+What was actually done, in order. Commit IDs are on `main` and can be inspected with
+`git show <id>`.
+
+| Date | Part | Commit / PR | What changed from the guide |
+|---|---|---|---|
+| 2026-12-05 | 1 | — | Homebrew, Git, and gh were already installed. fnm added; Node 26 LTS installed through it (the Homebrew Node 26.8.1 was not an LTS build). Git identity switched to the GitHub `noreply` address. |
+| 2026-12-05 | 2 | `54630a0` | `package.json` marked `private`, placeholder fields removed. Build failed on the missing layout, as expected. |
+| 2026-12-05 | 3 | — | Public repo `mark-pitfield/my-web-site`. Ruleset created via the API; squash-only merging and auto-delete branches turned on. Direct push to `main` tested and refused. |
+| 2026-12-05 | 4 | PR #1 → `6d6ad95` | As written. |
+| 2026-12-05 | 5 | PR #2 → `ee7a75c` | Gutters changed from padding to margin so rules align with text. |
+| 2026-12-05 | 6 | PR #3 → `94efa49` | Post layout added; feed excluded from sitemap; list titles resized and recoloured. |
 
 ## Learning log
 
