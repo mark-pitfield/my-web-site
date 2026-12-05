@@ -1,0 +1,81 @@
+body {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-block-size: 100dvb;
+}
+
+/* Gutters are margins, not padding, so the header and footer rules
+   stop exactly where the text does: one alignment line */
+.site-header,
+main,
+.site-footer {
+  --gutter: var(--space-4);
+
+  inline-size: calc(min(100%, 80rem) - 2 * var(--gutter));
+  margin-inline: auto;
+
+  @media (width >= 48rem) {
+    --gutter: var(--space-6);
+  }
+
+  @media (width >= 80rem) {
+    --gutter: var(--space-8);
+  }
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--header-height);
+  border-block-end: 1px solid var(--color-rule);
+
+  & ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  & a {
+    display: inline-block;
+    min-block-size: 24px;
+    padding-block: var(--space-1);
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:hover,
+    &[aria-current] {
+      text-decoration: underline;
+      text-decoration-color: var(--color-link);
+      text-decoration-thickness: 2px;
+    }
+  }
+}
+
+main {
+  padding-block: var(--space-7);
+}
+
+.site-footer {
+  padding-block: var(--space-5);
+  border-block-start: 1px solid var(--color-rule);
+  font-size: var(--step-small);
+
+  & ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  & a {
+    display: inline-block;
+    min-block-size: 24px;
+    padding-block: var(--space-1);
+  }
+}
