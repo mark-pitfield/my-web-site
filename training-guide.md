@@ -1335,7 +1335,15 @@ npm install --save-dev html-validate stylelint stylelint-config-standard
 
 ```json
 {
-  "extends": ["stylelint-config-standard"]
+  "extends": ["stylelint-config-standard"],
+  "rules": {
+    "value-keyword-case": [
+      "lower",
+      {
+        "ignoreProperties": ["/^--font-/"]
+      }
+    ]
+  }
 }
 ```
 
@@ -1357,6 +1365,15 @@ Add scripts:
   right place.
 - If stylelint flags a recent feature (such as `@view-transition`) as unknown, update it
   first. If it still complains, add that at-rule to `ignoreAtRules` with a comment.
+
+**In this build** the first stylelint run reported five errors, all in `tokens.css`:
+
+- `value-keyword-case` wanted `Inter` and `Arial` lowercased inside the `--font-*` tokens.
+  Browsers would accept lowercase, but font names read better as written, so the rule now
+  ignores `--font-*` properties. Same principle: decide, and record it in the config.
+- `custom-property-empty-line-before` objected to blank lines between groups of custom
+  properties. A blank line is allowed after a comment, so each group got a label
+  (`/* Font stacks */`, `/* Layout */`). The rule ended up improving the file.
 
 **Check** — `npm run build && npm run lint` passes. Break something on purpose (delete a
 closing `</li>`) to see the error, then fix it.
@@ -1456,6 +1473,10 @@ npm run build && npm run test:a11y
 Then try breaking it: change `--color-caption` to `var(--ink-300)` and watch the contrast
 test fail. Revert.
 
+**In this build** all 30 tests passed. The break-it exercise failed exactly 6: light mode
+only, on the three pages with captions, at both sizes. Dark mode passed, because Ink 300
+is readable on Ink 900. The tests judge what's rendered, not what the code says.
+
 ### 7.3 Performance budget with Lighthouse CI (optional)
 
 **Do**
@@ -1490,6 +1511,28 @@ Performance is a warning rather than an error because scores vary between runs o
 machines. The upload target is `filesystem` deliberately: the "temporary public storage"
 option in many tutorials publishes your reports to a public URL.
 
+**In this build** best practices scored 96. The cause: no favicon. Browsers request
+`/favicon.ico` by default, got a 404, and logged a console error. The fix is a brand
+favicon, an `MP` monogram on Ink 900, rendered by `scripts/make-icons.js`:
+
+- It uses Playwright to render the real Inter Tight font into PNGs at 32px and 180px. The
+  brand rule is that the mark is type, never a drawing, so it's rendered text, not traced
+  shapes.
+- `src/icons/` is copied to the site root (`addPassthroughCopy({ "src/icons": "/" })`), and
+  `base.njk` links both files with `rel="icon"` and `rel="apple-touch-icon"`.
+- Re-run `node scripts/make-icons.js` only if the monogram changes.
+
+After that, every audited page scored 100 in all four categories.
+
+**Limits:**
+
+- With `staticDistDir`, Lighthouse CI audits only the first few pages it finds. In this
+  build that excluded the Writing pages. The axe tests in 7.2 cover every page.
+- `npm audit` reports moderate warnings inside Lighthouse CI's own dependencies
+  (`chrome-launcher` → `rimraf` → `glob`). They run only during testing and never reach
+  the site. `npm audit fix --force` would downgrade Lighthouse CI, so leave them for
+  Dependabot.
+
 ### 7.4 The CI workflow
 
 **Do** — `.github/workflows/ci.yml`:
@@ -1509,9 +1552,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -1561,6 +1604,10 @@ updates:
   updating becomes "read, merge" rather than a chore you put off. Grouping dev dependencies
   keeps it to roughly one PR a week.
 
+**In this build** the workflow was written with `@v4`. Within minutes of the config
+landing, Dependabot opened PRs bumping both actions to `@v7`. The code block above shows
+the current versions.
+
 ### 7.5 Make the checks mandatory
 
 **Do** — push the branch, open the PR, and let CI run once. Then go to **Settings → Rules →
@@ -1571,6 +1618,10 @@ Rulesets → protect-main**, turn on **Require status checks to pass**, and add 
 A check that can be ignored will be ignored on a busy day. Making it required means the
 live site can only ever receive code that passed. The check has to have run once before
 GitHub lets you select it.
+
+**In this build** the first CI run took about four minutes. The required check was added
+through the GitHub API (`PUT …/rulesets/<id>` with a `required_status_checks` rule). It's
+visible in the same ruleset page.
 
 ---
 
@@ -1594,7 +1645,10 @@ npm install --save-dev wrangler
   "assets": {
     "directory": "./_site",
     "not_found_handling": "404-page"
-  }
+  },
+  // Required by `wrangler preview`, the command Cloudflare's dashboard runs for
+  // non-production branches (PR previews). An empty block is enough.
+  "previews": {}
 }
 ```
 
@@ -1607,6 +1661,7 @@ npm install --save-dev wrangler
 - **`compatibility_date`** pins Cloudflare's runtime behaviour to a date, so platform
   changes don't alter your site without you opting in.
 - The config lives in the repo, so hosting settings are versioned like everything else.
+- **`previews: {}`** was not in the first version. See 8.2 for why it was added.
 
 **Check** — preview exactly what Cloudflare will serve, headers included:
 
@@ -1615,6 +1670,11 @@ npm run build && npx wrangler dev
 ```
 
 Open <http://localhost:8787> and try a URL that doesn't exist.
+
+**In this build** npm printed a warning that it had held back the install scripts of
+`esbuild` and `workerd`, two Wrangler dependencies. Newer npm versions don't run
+third-party install scripts until you approve them (`npm install-scripts ls`). Wrangler
+worked without them, so they stayed unapproved.
 
 ### 8.2 Connect GitHub to Cloudflare
 
@@ -1629,7 +1689,9 @@ Open <http://localhost:8787> and try a URL that doesn't exist.
 4. Build settings:
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy`
-   - Non-production branch deploy command: `npx wrangler versions upload`
+   - Non-production branch deploy command: leave Cloudflare's default,
+     `npx wrangler preview`. It needs the `previews` block from 8.1. The older
+     `npx wrangler versions upload` also works and doesn't need the block.
 5. Deploy.
 
 **Why**
@@ -1642,10 +1704,26 @@ Open <http://localhost:8787> and try a URL that doesn't exist.
 
 **Check**
 
-- Visit `my-web-site.<subdomain>.workers.dev`.
-- Open a small PR and find the preview link in its checks or comments.
+- Visit `my-web-site.<subdomain>.workers.dev`. Copy the address from the dashboard's
+  **Domains and routes** panel rather than typing it from memory.
+- Open a small PR and find the **Workers Builds** check on it.
 - Update `url` in `site.json`, the feed `base`, and `robots.txt` to the real address. Commit
   that in a PR.
+
+**In this build** three things went wrong, each worth knowing:
+
+1. **The wrong address.** The site was reported live at `markpitfield.workers.dev`, which
+   doesn't exist (`NXDOMAIN`). The account subdomain is `mpitfield`. The dashboard's
+   **Domains and routes** panel shows the real address. **Lesson:** when a URL fails, check
+   the source of truth before debugging anything else.
+2. **Preview builds failed.** The dashboard had set the non-production command to
+   `npx wrangler preview`, a beta command that refuses to run without a `previews` block.
+   The fix was one line in `wrangler.jsonc`, and the PR carrying it was its own test: its
+   preview build passed.
+3. **Old branches kept failing.** A branch created *before* the fix reached `main` doesn't
+   contain it, so its preview still failed. Its required `check` still passed, which is why
+   those PRs could be merged safely. **Lesson:** a failing check on an old branch may be a
+   problem already fixed on `main`. Update the branch before investigating.
 
 ---
 
@@ -1682,8 +1760,22 @@ Open <http://localhost:8787> and try a URL that doesn't exist.
 No CSS or HTML cache rule: Cloudflare's defaults revalidate those, so updates appear
 promptly.
 
-**Check** — after deploying, test with <https://securityheaders.com> and
-<https://developer.mozilla.org/en-US/observatory>.
+**Check** — before merging, confirm the headers locally with `wrangler dev`, which applies
+`_headers` the same way Cloudflare does:
+
+```bash
+npm run build && npx wrangler dev
+```
+
+```bash
+curl -sI http://localhost:8787/ | grep -iE "content-security|strict|referrer|permissions|x-content"
+```
+
+Load a page in a browser and check the console for CSP violations. After deploying, test
+with <https://securityheaders.com> and <https://developer.mozilla.org/en-US/observatory>.
+
+**In this build** every header was served locally and then live. Chrome logged no CSP
+violations.
 
 ### 9.2 Privacy-respecting analytics
 
@@ -1697,12 +1789,31 @@ consent banner. Banners are a usability and accessibility burden in their own ri
 CSP in 9.1 already allows its script. If the analytics don't appear, the browser console
 will show a CSP error naming the blocked domain — a useful thing to see once.
 
+**In this build** this step is not done yet. The snippet contains a site token from your
+Cloudflare account, so it has to come from the dashboard.
+
 ---
 
 ## Part 10 — Manual accessibility audit
 
 Automated checks are done. This is the part they can't do. Do it before launch and after
 any significant design change. Record findings as GitHub Issues.
+
+**In this build** a throwaway Playwright script checked what could be measured against the
+live site before the human checks:
+
+- tab order, focus rings, and whether anything covered the focused element
+- target sizes, and reflow at 320px
+- WCAG text-spacing overrides, and forced colours with reduced motion
+- titles, headings, link text, and alt attributes
+
+Nothing failed. Small targets appeared only as links inside sentences, which 2.5.8 exempts.
+
+One apparent failure was a false alarm. With reduced motion on, the skip link looked
+off-screen after `Tab`. The reset in 5.3 sets `transition-duration: 0.01ms` on every
+element, which creates a near-instant transition, and the script measured mid-transition.
+Re-measured 300ms later, the skip link was in place. **Lesson:** an automated failure is a
+lead, not a verdict. Confirm it before fixing anything.
 
 ### 10.1 Keyboard only
 
@@ -1735,6 +1846,11 @@ Toggle with `Cmd+F5`. `VO` means `Ctrl+Option`.
       no sideways scrolling (1.4.10)
 - [ ] Apply a text-spacing bookmarklet (search "WCAG text spacing bookmarklet"): text
       doesn't clip or overlap (1.4.12)
+
+      **On the live site the bookmarklet won't work.** It injects inline styles, and the
+      CSP from 9.1 blocks them. That's the policy doing its job. Use a text-spacing
+      browser extension instead (extensions aren't bound by the page's CSP), or run the
+      check on `npm start`, which serves the site without headers.
 - [ ] Set Safari's minimum font size larger: layout copes
 
 ### 10.4 Preferences
@@ -1757,6 +1873,9 @@ Toggle with `Cmd+F5`. `VO` means `Ctrl+Option`.
 ## Part 11 — Adding a custom domain
 
 Do this whenever you're ready. Nothing else in the site has to change.
+
+**In this build** this part is deferred. The site stays on
+`my-web-site.mpitfield.workers.dev` for now.
 
 **Do**
 
@@ -1807,6 +1926,38 @@ git push -u origin HEAD && gh pr create --fill
 **Monthly:** merge Dependabot PRs. **Quarterly:** repeat the keyboard and VoiceOver checks
 from Part 10.
 
+**Before acting on any PR, check its state.** It may already be merged (`gh pr view <n>`).
+In this build, a PR merged on the website was then "fixed" from the terminal, which
+recreated its deleted branch on GitHub. Nothing on `main` changed, and the branch was
+deleted again, but one `gh pr view` would have prevented it.
+
+**Updating a PR branch:** to bring an open PR up to date with `main`, merge `main` into
+it and push normally:
+
+```bash
+git switch my-branch && git merge origin/main && git push
+```
+
+Rebasing and force-pushing rewrites history the PR has already shown. The merge is
+safer, and the squash merge flattens it anyway.
+
+**Dependabot PRs that change `.github/workflows/`:** `gh pr merge` may be refused with
+"refusing to allow an OAuth App to create or update workflow … without `workflow` scope".
+Writing a workflow file needs an extra permission, and the CLI's login doesn't have it by
+default. That's deliberate, because anything that can edit workflows can change what CI
+runs. Two options:
+
+- Merge those PRs on the GitHub website. This keeps the CLI unable to touch CI, which is
+  the safer default.
+- Grant the permission:
+
+```bash
+gh auth refresh -h github.com -s workflow
+```
+
+In this build, the refusal happened when a second workflow PR had to be combined with
+one just merged. Once Dependabot rebased it, the CLI merge went through.
+
 ---
 
 ## Build record
@@ -1822,6 +1973,14 @@ What was actually done, in order. Commit IDs are on `main` and can be inspected 
 | 2026-12-05 | 4 | PR #1 → `6d6ad95` | As written. |
 | 2026-12-05 | 5 | PR #2 → `ee7a75c` | Gutters changed from padding to margin so rules align with text. |
 | 2026-12-05 | 6 | PR #3 → `94efa49` | Post layout added; feed excluded from sitemap; list titles resized and recoloured. |
+| 2026-12-05 | — | PR #4 → `b9c415d` | Guide brought up to date with parts 1–6. |
+| 2026-12-05 | 7 | PR #5 → `0bae8f7` | stylelint `value-keyword-case` relaxed for `--font-*`; token groups labelled; brand favicon added to reach Lighthouse 100. Required check `check` added to the ruleset. |
+| 2026-12-05 | 7 | PR #7 → `602f3f3`, PR #8 → `8bf4062` | Dependabot: `checkout` and `setup-node` v4 → v7. #8 was refused from the CLI (`workflow` scope) until Dependabot rebased it. |
+| 2026-12-05 | 8 | PR #6 → `4d65df6` | `wrangler.jsonc`; Wrangler install scripts left unapproved. Cloudflare connected; live at `my-web-site.mpitfield.workers.dev`. |
+| 2026-12-05 | 8 | PR #9 → `a20344f` | Real URL in site data, feed, and robots; `previews: {}` added so PR preview builds work. |
+| 2026-12-05 | 9 | PR #10 → `9990c5f` | Security headers and font caching, verified locally and live. Analytics (9.2) not done yet. |
+| 2026-12-05 | 10 | — | Automated assist found no failures; one false alarm (reduced-motion timing). CSP blocks the text-spacing bookmarklet. VoiceOver and real-zoom checks remain. |
+| 2026-12-05 | 11 | — | Deferred: staying on `workers.dev`. |
 
 ## Learning log
 
