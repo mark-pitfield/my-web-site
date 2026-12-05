@@ -26,7 +26,7 @@ export default function (eleventyConfig) {
       language: "en",
       title: "Mark Pitfield",
       subtitle: "Notes, projects, and writing.",
-      base: "https://my-web-site.example.workers.dev/",
+      base: "https://my-web-site.mpitfield.workers.dev/",
       author: { name: "Mark Pitfield" },
     },
   });

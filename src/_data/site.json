@@ -1,6 +1,6 @@
 {
   "name": "Mark Pitfield",
-  "url": "https://my-web-site.example.workers.dev",
+  "url": "https://my-web-site.mpitfield.workers.dev",
   "description": "Notes, projects, and writing by Mark Pitfield.",
   "nav": [
     { "label": "About", "url": "/about/" },
