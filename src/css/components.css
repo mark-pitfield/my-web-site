@@ -1,0 +1,53 @@
+.skip-link {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-text);
+  color: var(--color-bg);
+  translate: 0 -200%;
+
+  &:focus {
+    translate: 0 0;
+  }
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lead {
+  font-size: var(--step-1);
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.caption {
+  font-size: 0.8125rem;
+  color: var(--color-caption);
+}
+
+/* A list of items that becomes two columns when its container is wide enough */
+.item-list {
+  container-type: inline-size;
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--color-rule);
+    max-inline-size: none;
+  }
+
+  @container (inline-size >= 40rem) {
+    & > li {
+      display: grid;
+      grid-template-columns: 12rem 1fr;
+      gap: var(--space-4);
+    }
+  }
+}
