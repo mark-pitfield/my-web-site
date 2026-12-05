@@ -72,8 +72,35 @@ pre {
 }
 
 table {
+  inline-size: 100%;
+  margin-block-start: var(--space-4);
   font-variant-numeric: tabular-nums;
   border-collapse: collapse;
+}
+
+/* Flush left, separated by hairlines, no boxes: space first, then a rule */
+th,
+td {
+  padding-block: var(--space-2);
+  padding-inline: 0 var(--space-3);
+  border-block-end: 1px solid var(--color-rule);
+  text-align: start;
+  vertical-align: top;
+
+  /* On narrow screens, long tokens like "html-validate," may break rather
+     than push the table past the viewport (WCAG 1.4.10 Reflow). Only there:
+     "anywhere" also lets the browser shrink columns, which squeezes short
+     labels on wide screens. The first column is a label, so it never breaks. */
+  @media (width < 30rem) {
+    &:not(:first-child) {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+th {
+  font-weight: 600;
+  border-block-end-color: var(--color-text);
 }
 
 hr {
